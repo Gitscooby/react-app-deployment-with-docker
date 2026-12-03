@@ -1,18 +1,112 @@
 #!/bin/bash
 
-#login into DockerHub:
-docker login -u $DOCKER_USERNAME -p $DOCKER_PASS
+set -e
 
-#stopping existing container:
-docker stop react
-docker rm react
+IMAGE_NAME="varun7560/react-cicd"
+IMAGE_TAG="v${BUILD_NUMBER}"
+FULL_IMAGE="${IMAGE_NAME}:${IMAGE_TAG}"
+CONTAINER_NAME="react"
 
-#building a image:
-docker build -t react-ci/cd .
+echo "=========================================="
+echo "React CI/CD Pipeline"
+echo "=========================================="
+echo "Build Number : ${BUILD_NUMBER}"
+echo "Image        : ${FULL_IMAGE}"
+echo "=========================================="
 
-#running a container from the created image:
-docker run -d -it --name react -p 80:80 react-ci/cd
+case "$1" in
 
-#pushing the image to dockerhub:
-docker tag react-ci/cd naveen712/react-app:ci-cd
-docker push naveen712/react-app:ci-cd
+    build)
+
+        echo "=========================================="
+        echo "BUILDING DOCKER IMAGE"
+        echo "=========================================="
+
+        docker build \
+            --no-cache \
+            -t "${FULL_IMAGE}" \
+            -t "${IMAGE_NAME}:latest" \
+            .
+
+        echo "Docker image successfully built."
+
+        docker images | grep "react-cicd"
+
+        ;;
+
+
+    push)
+
+        echo "=========================================="
+        echo "PUSHING IMAGE TO DOCKER HUB"
+        echo "=========================================="
+
+        echo "Pushing: ${FULL_IMAGE}"
+
+        docker push "${FULL_IMAGE}"
+
+        echo "Updating latest tag..."
+
+        docker push "${IMAGE_NAME}:latest"
+
+        echo "Docker image successfully pushed."
+
+        ;;
+
+
+    deploy)
+
+        echo "=========================================="
+        echo "DEPLOYING REACT APPLICATION"
+        echo "=========================================="
+
+        echo "Stopping old container..."
+
+        docker stop "${CONTAINER_NAME}" || true
+
+        echo "Removing old container..."
+
+        docker rm "${CONTAINER_NAME}" || true
+
+        echo "Starting new React container..."
+
+        docker run -d \
+            --name "${CONTAINER_NAME}" \
+            -p 80:80 \
+            "${FULL_IMAGE}"
+
+        echo "React container started."
+
+        echo "=========================================="
+        echo "DEPLOYMENT DETAILS"
+        echo "=========================================="
+
+        echo "Container : ${CONTAINER_NAME}"
+        echo "Image     : ${FULL_IMAGE}"
+        echo "Port      : 80"
+
+        echo "=========================================="
+        echo "RUNNING CONTAINER"
+        echo "=========================================="
+
+        docker ps --filter "name=${CONTAINER_NAME}"
+
+        ;;
+
+
+    *)
+
+        echo "Usage:"
+        echo "./build.sh build"
+        echo "./build.sh push"
+        echo "./build.sh deploy"
+
+        exit 1
+
+        ;;
+
+esac
+
+echo "=========================================="
+echo "Operation Completed Successfully"
+echo "=========================================="
